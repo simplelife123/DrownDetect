@@ -143,6 +143,140 @@ body {
     font-weight: bold;
 }
 
+/* ==================== 报警参数配置栏 ==================== */
+.config-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    background: linear-gradient(135deg, #ffffff, #f8faff);
+    padding: 14px 30px;
+    border-radius: 10px;
+    margin-bottom: 16px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    border: 1px solid #e0e7ff;
+}
+
+.config-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.config-icon {
+    font-size: 22px;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #eff6ff, #dbeafe);
+    border-radius: 10px;
+    border: 1px solid #bfdbfe;
+    flex-shrink: 0;
+}
+
+.config-content {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.config-label {
+    font-size: 12px;
+    color: #6b7280;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.config-input-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.config-input {
+    width: 80px;
+    padding: 6px 10px;
+    border: 2px solid #e0e7ff;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    color: #1e40af;
+    text-align: center;
+    background: #fff;
+    transition: all 0.3s ease;
+    outline: none;
+}
+
+.config-input:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.config-input:hover {
+    border-color: #93c5fd;
+}
+
+.config-unit {
+    font-size: 13px;
+    color: #6b7280;
+    font-weight: 500;
+    min-width: 20px;
+}
+
+.config-divider {
+    width: 1px;
+    height: 40px;
+    background: linear-gradient(to bottom, transparent, #c7d2fe, transparent);
+    margin: 0 5px;
+}
+
+.config-apply-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 20px;
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.3);
+    white-space: nowrap;
+}
+
+.config-apply-btn:hover {
+    background: linear-gradient(135deg, #1d4ed8, #1e40af);
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
+    transform: translateY(-1px);
+}
+
+.config-apply-btn:active {
+    transform: translateY(0);
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.3);
+}
+
+.config-apply-btn .btn-icon {
+    font-size: 16px;
+    font-weight: bold;
+}
+
+.config-status {
+    font-size: 13px;
+    color: #28a745;
+    font-weight: 500;
+    min-width: 80px;
+    transition: opacity 0.3s ease;
+}
+
+.config-status.error {
+    color: #dc3545;
+}
+
 /* ==================== 面板通用样式 ==================== */
 .panel {
     background: #fff;

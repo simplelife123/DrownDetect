@@ -16,11 +16,11 @@ import json
 
 # ===================== 系统核心参数 =====================
 DEPTH_THRESHOLD = 1.5  # 深水区阈值（米）
-ALARM_DEPTH = 0.5      # 报警深度阈值（米，可配置）
+ALARM_DEPTH = 0.1      # 报警深度阈值（米，可配置）
 
 # 预警/报警阈值（秒）
-WARNING_TIME = 6       # 0-6秒：预警状态
-ALARM_TIME = 11        # 6-11秒：报警状态，>11秒：报警+弹窗
+WARNING_TIME = 5       # 预警下沉时间阈值（秒，可配置）
+ALARM_TIME = 11        # 报警弹窗阈值（秒）
 
 CAP_COUNT = 13  # 13个智能泳帽
 
@@ -74,8 +74,8 @@ data_lock = threading.Lock()
 # ESP32连接状态
 ESP32_CONNECTED = {}  # 记录每个泳帽的连接状态
 
-# 模拟数据开关（默认开启）
-SIMULATION_ENABLED = True  # True: 开启模拟数据, False: 关闭模拟数据
+# 模拟数据开关（默认关闭）
+SIMULATION_ENABLED = False  # True: 开启模拟数据, False: 关闭模拟数据
 
 # ===================== Flask + SocketIO 初始化 =====================
 app = Flask(__name__)
@@ -107,7 +107,7 @@ def init_database():
     
     # 初始化默认报警深度
     cursor.execute('''INSERT OR IGNORE INTO config VALUES 
-        (1, 'alarm_depth', 0.5, '2026-01-01 00:00:00')''')
+        (1, 'alarm_depth', 0.1, '2026-01-01 00:00:00')''')
     
     conn.commit()
     conn.close()
@@ -150,7 +150,7 @@ def update_alarm_depth(new_depth):
 def handle_connect():
     """客户端连接事件"""
     print(f"客户端连接: {request.sid}")
-    emit('connected', {'message': 'WebSocket连接成功'})
+    emit('connected', {'status': 'ok'})
 
 @socketio.on('disconnect')
 def handle_disconnect():
@@ -170,8 +170,8 @@ def handle_register(data):
         ESP32_CONNECTED[cap_id] = request.sid
         print(f"泳帽 {cap_id} 注册成功")
         
-        # 发送当前报警深度配置
-        emit('config', {'alarm_depth': ALARM_DEPTH})
+        # 发送当前配置到ESP32
+        emit('config', {'alarm_depth': ALARM_DEPTH, 'warning_time': WARNING_TIME})
 
 @socketio.on('data')
 def handle_data(data):
@@ -249,11 +249,18 @@ def handle_data(data):
                     save_alarm(cap_id, depth, "严重报警")
                 
                 # 广播更新到所有Web客户端
-                socketio.emit('caps_update', {
+                broadcast_data = {
                     'caps': copy.deepcopy(CAPS_DATA),
                     'log': copy.deepcopy(ALARM_LOG[-20:]),
-                    'warning_log': copy.deepcopy(WARNING_LOG[-20:])
-                })
+                    'warning_log': copy.deepcopy(WARNING_LOG[-20:]),
+                    'simulation_enabled': SIMULATION_ENABLED
+                }
+                # 模拟数据关闭时，只广播ESP32连接的泳帽
+                if not SIMULATION_ENABLED:
+                    connected_ids = list(ESP32_CONNECTED.keys())
+                    broadcast_data['caps'] = [cap for cap in broadcast_data['caps'] if cap["id"] in connected_ids]
+                
+                socketio.emit('caps_update', broadcast_data)
                 
     except Exception as e:
         print(f"处理ESP32数据错误: {e}")
@@ -386,6 +393,11 @@ def get_data():
         log_copy = copy.deepcopy(ALARM_LOG[-20:])
         warning_log_copy = copy.deepcopy(WARNING_LOG[-20:])
     
+    # 模拟数据关闭时，只返回ESP32连接的泳帽
+    if not SIMULATION_ENABLED:
+        connected_ids = list(ESP32_CONNECTED.keys())
+        caps_copy = [cap for cap in caps_copy if cap["id"] in connected_ids]
+    
     critical_alarms = [cap for cap in caps_copy 
                       if cap["status"] == "报警" and cap["duration"] > ALARM_TIME]
     
@@ -396,12 +408,15 @@ def get_data():
         "critical_alarms": critical_alarms,
         "alarm_threshold": ALARM_TIME,
         "alarm_depth": ALARM_DEPTH,
-        "esp32_connected": len(ESP32_CONNECTED)
+        "warning_time": WARNING_TIME,
+        "esp32_connected": len(ESP32_CONNECTED),
+        "simulation_enabled": SIMULATION_ENABLED
     })
 
 @app.route('/api/config', methods=['GET', 'POST'])
 def handle_config():
-    """报警深度配置接口"""
+    """报警深度和预警下沉时间配置接口"""
+    global WARNING_TIME
     if request.method == 'GET':
         # 获取当前配置
         return jsonify({
@@ -412,25 +427,35 @@ def handle_config():
         })
     
     elif request.method == 'POST':
-        # 更新报警深度
+        # 更新配置
         data = request.get_json()
-        new_depth = data.get('alarm_depth')
+        config_changed = {}
         
-        if new_depth and 0.1 <= new_depth <= 2.0:
+        # 更新报警深度
+        new_depth = data.get('alarm_depth')
+        if new_depth is not None and 0.05 <= new_depth <= 2.0:
             update_alarm_depth(new_depth)
-            
-            # 通过WebSocket通知所有ESP32设备
-            socketio.emit('config', {'alarm_depth': new_depth})
-            
+            config_changed['alarm_depth'] = new_depth
+        
+        # 更新预警下沉时间
+        new_warning_time = data.get('warning_time')
+        if new_warning_time is not None and 1 <= new_warning_time <= 60:
+            WARNING_TIME = int(new_warning_time)
+            config_changed['warning_time'] = WARNING_TIME
+        
+        # 如果有配置变更，通知所有ESP32设备
+        if config_changed:
+            socketio.emit('config', config_changed)
             return jsonify({
                 "success": True,
-                "alarm_depth": new_depth,
-                "message": "报警深度已更新"
+                "alarm_depth": ALARM_DEPTH,
+                "warning_time": WARNING_TIME,
+                "message": "配置已更新"
             })
         else:
             return jsonify({
                 "success": False,
-                "message": "报警深度范围应在0.1-2.0米之间"
+                "message": "无效的配置参数"
             }), 400
 
 @app.route('/api/simulation', methods=['GET', 'POST'])

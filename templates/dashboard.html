@@ -16,7 +16,7 @@
                 <span class="online-badge">● 系统在线</span>
                 <span id="currentTime"></span>
                 <button id="simulationToggle" class="simulation-btn" onclick="toggleSimulation()">
-                    🎮 模拟数据: 开启
+                    🎮 模拟数据: 关闭
                 </button>
                 <span id="esp32Status" class="esp32-status-badge">ESP32: 0个连接</span>
             </div>
@@ -47,6 +47,37 @@
                 <span class="arch-label">管理员应急准则</span>
                 <span class="arch-desc">点击查看</span>
             </div>
+        </div>
+
+        <!-- 报警参数配置栏 -->
+        <div class="config-bar">
+            <div class="config-item">
+                <div class="config-icon">📏</div>
+                <div class="config-content">
+                    <label class="config-label">报警深度设定值</label>
+                    <div class="config-input-group">
+                        <input type="number" id="alarmDepthInput" class="config-input" step="0.05" min="0.05" max="2.0" value="0.1">
+                        <span class="config-unit">米</span>
+                    </div>
+                </div>
+            </div>
+            <div class="config-divider"></div>
+            <div class="config-item">
+                <div class="config-icon">⏱️</div>
+                <div class="config-content">
+                    <label class="config-label">预警下沉时间设定值</label>
+                    <div class="config-input-group">
+                        <input type="number" id="warningTimeInput" class="config-input" step="1" min="1" max="60" value="5">
+                        <span class="config-unit">秒</span>
+                    </div>
+                </div>
+            </div>
+            <div class="config-divider"></div>
+            <button class="config-apply-btn" onclick="applyConfig()">
+                <span class="btn-icon">✓</span>
+                <span>应用配置</span>
+            </button>
+            <div class="config-status" id="configStatus"></div>
         </div>
 
         <!-- 主监控区域：三栏布局 -->
@@ -324,8 +355,20 @@
                 socket.on('caps_update', function(data) {
                     // 接收ESP32真实数据更新
                     console.log('收到泳帽数据更新');
+                    // 同步模拟数据状态
+                    if (data.simulation_enabled !== undefined) {
+                        simulationEnabled = data.simulation_enabled;
+                        updateSimulationButton();
+                    }
                     window.currentCapsData = data.caps;
-                    updatePoolPoint(data.caps);
+                    // 根据模拟数据状态决定显示
+                    if (simulationEnabled) {
+                        // 模拟数据开启：显示所有泳帽
+                        showCapsForData(data.caps);
+                    } else {
+                        // 模拟数据关闭：只显示ESP32连接的泳帽
+                        showCapsForData(data.caps);
+                    }
                     updateTable(data.caps);
                     updateWarningList(data.caps, data.log, data.warning_log);
                     drawHeatmap(data.caps);
@@ -820,6 +863,7 @@
         let currentAlarmCaps = []; // 当前在弹窗中显示的泳帽列表
         let alarmPopupRefreshInterval = null; // 弹窗内容刷新定时器
         let ALARM_THRESHOLD = 11; // 报警阈值（从后端获取）
+        let WARNING_TIME_THRESHOLD = 5; // 预警下沉时间阈值（从后端获取）
 
         function checkAutoAlarm(capList, criticalAlarms, alarmThreshold) {
             // 更新阈值
@@ -827,10 +871,10 @@
                 ALARM_THRESHOLD = alarmThreshold;
             }
             
-            // 收集所有满足条件的泳帽（duration > 11秒 + 报警状态）
+            // 收集所有满足条件的泳帽（duration >= 预警下沉时间设定值 + 报警状态）
             let newDangerCaps = [];
             capList.forEach(cap => {
-                if (cap.status === '报警' && cap.duration > ALARM_THRESHOLD && !autoAlarmShown.has(cap.id)) {
+                if (cap.status === '报警' && cap.duration >= WARNING_TIME_THRESHOLD && !autoAlarmShown.has(cap.id)) {
                     newDangerCaps.push(cap);
                     autoAlarmShown.add(cap.id);
                 }
@@ -876,7 +920,7 @@
                     <div id="alarmCapsContainer" style="padding:20px;overflow-y:auto;flex:1;min-height:0;">
                         <p style="font-size:16px;color:#dc2626;font-weight:bold;margin:0 0 16px;text-align:center;">⚠️ 状况极危险，需要立刻处理！</p>
                         <div id="alarmCapsList"></div>
-                        <p style="font-size:14px;color:#6b7280;margin:16px 0 0;text-align:center;">以上泳帽在深水区停留时间超过${ALARM_THRESHOLD}秒，请立即安排救生员前往施救！</p>
+                        <p style="font-size:14px;color:#6b7280;margin:16px 0 0;text-align:center;">以上泳帽在深水区停留时间超过${WARNING_TIME_THRESHOLD}秒，请立即安排救生员前往施救！</p>
                     </div>
                     <div style="padding:16px 20px;border-top:1px solid #fee2e2;flex-shrink:0;">
                         <button id="autoAlarmCloseBtn" style="width:100%;padding:14px;background:linear-gradient(135deg,#dc2626,#ef4444);color:#fff;border:none;border-radius:8px;font-size:16px;font-weight:bold;cursor:pointer;">我已知晓，立即处理</button>
@@ -924,7 +968,7 @@
                 capDiv.innerHTML = `
                     <p style="margin:4px 0;font-size:14px;color:#374151;">🔴 <strong>泳帽编号：</strong>#${cap.id}</p>
                     <p style="margin:4px 0;font-size:14px;color:#374151;">🔴 <strong>当前水深：</strong><span class="cap-depth">${cap.depth}m</span>（深水区）</p>
-                    <p style="margin:4px 0;font-size:14px;color:#374151;">🔴 <strong>停留时长：</strong><span class="cap-duration">${cap.duration}秒</span>（已超过${ALARM_THRESHOLD}秒安全阈值）</p>
+                    <p style="margin:4px 0;font-size:14px;color:#374151;">🔴 <strong>停留时长：</strong><span class="cap-duration">${cap.duration}秒</span>（已超过${WARNING_TIME_THRESHOLD}秒安全阈值）</p>
                     <p style="margin:4px 0;font-size:14px;color:#dc2626;font-weight:bold;">🔴 <strong>状态：</strong><span class="cap-status">严重溺水警告</span></p>
                 `;
                 listContainer.appendChild(capDiv);
@@ -1065,16 +1109,21 @@
 
         // 全局刷新 - 智能选择WebSocket或HTTP轮询
         function freshAllData() {
-            // 如果WebSocket已连接且有ESP32数据，则跳过HTTP轮询
-            if (useWebSocket && socket && socket.connected) {
-                // WebSocket会实时推送数据，无需HTTP轮询
-                return;
-            }
-            
-            // 使用HTTP轮询获取数据（兼容模式）
+            // 使用HTTP轮询获取数据
             fetch("/api/data")
                 .then(res => res.json())
                 .then(res => {
+                    // 同步模拟数据状态
+                    if (res.simulation_enabled !== undefined) {
+                        simulationEnabled = res.simulation_enabled;
+                        updateSimulationButton();
+                    }
+                    
+                    // 同步预警下沉时间
+                    if (res.warning_time !== undefined) {
+                        WARNING_TIME_THRESHOLD = res.warning_time;
+                    }
+                    
                     // 根据泳帽位置统一修正：左边区域深度不可能≥1.5米
                     const pool = document.getElementById('pool');
                     const midLine = pool ? pool.offsetWidth / 2 : 300;
@@ -1129,7 +1178,8 @@
                     
                     // 三个视图用同一份修正后的数据
                     window.currentCapsData = res.caps;
-                    updatePoolPoint(res.caps);
+                    // 根据模拟数据状态显示泳帽
+                    showCapsForData(res.caps);
                     updateTable(res.caps);
                     updateWarningList(res.caps, res.log, res.warning_log);
                     drawHeatmap(res.caps);
@@ -1138,7 +1188,7 @@
         }
         
         // ===================== 模拟数据开关控制 =====================
-        let simulationEnabled = true;  // 默认开启
+        let simulationEnabled = false;  // 默认关闭
         
         // 初始化模拟数据状态
         function initSimulationStatus() {
@@ -1151,13 +1201,15 @@
                     
                     // 根据模拟数据状态初始化泳帽显示
                     if (simulationEnabled) {
-                        // 模拟数据开启，显示泳帽（绿色）
+                        // 模拟数据开启，显示所有泳帽
                         showCapsDisplay();
                     } else {
-                        // 模拟数据关闭
+                        // 模拟数据关闭，只显示ESP32连接的泳帽
                         if (data.esp32_connected_count === 0) {
-                            // 无ESP32连接，隐藏泳帽
                             clearCapsDisplay();
+                        } else {
+                            // 有ESP32连接，获取并显示对应泳帽
+                            forceRefreshData();
                         }
                     }
                 })
@@ -1184,13 +1236,14 @@
                         .then(res => res.json())
                         .then(statusData => {
                             if (simulationEnabled) {
-                                // 开启模拟数据，显示泳帽
-                                showCapsDisplay();  // 内部会调用freshAllData()
+                                // 开启模拟数据，显示所有泳帽
+                                showCapsDisplay();
                             } else {
-                                // 关闭模拟数据
+                                // 关闭模拟数据，只显示ESP32连接的泳帽
                                 if (statusData.esp32_connected_count === 0) {
-                                    // 无ESP32连接，隐藏泳帽
                                     clearCapsDisplay();
+                                } else {
+                                    forceRefreshData();
                                 }
                             }
                             updateESP32Status(statusData.esp32_connected_count, statusData.esp32_connected_ids);
@@ -1275,11 +1328,38 @@
             forceRefreshData();
         }
         
+        // 根据数据列表显示对应泳帽（模拟数据关闭时只显示ESP32连接的）
+        function showCapsForData(capList) {
+            const connectedIds = new Set(capList.map(c => c.id));
+            for (let i = 1; i <= 13; i++) {
+                const cap = document.getElementById(`cap${i}`);
+                if (cap) {
+                    if (connectedIds.has(i)) {
+                        cap.style.display = 'block';
+                    } else {
+                        cap.style.display = 'none';
+                    }
+                }
+            }
+            updatePoolPoint(capList);
+        }
+        
         // 强制刷新数据（忽略WebSocket状态）
         function forceRefreshData() {
             fetch("/api/data")
                 .then(res => res.json())
                 .then(res => {
+                    // 同步模拟数据状态
+                    if (res.simulation_enabled !== undefined) {
+                        simulationEnabled = res.simulation_enabled;
+                        updateSimulationButton();
+                    }
+                    
+                    // 同步预警下沉时间
+                    if (res.warning_time !== undefined) {
+                        WARNING_TIME_THRESHOLD = res.warning_time;
+                    }
+                    
                     // 根据泳帽位置统一修正：左边区域深度不可能≥1.5米
                     const pool = document.getElementById('pool');
                     const midLine = pool ? pool.offsetWidth / 2 : 300;
@@ -1330,13 +1410,83 @@
                     
                     // 三个视图用同一份修正后的数据
                     window.currentCapsData = res.caps;
-                    updatePoolPoint(res.caps);
+                    // 根据模拟数据状态显示泳帽
+                    showCapsForData(res.caps);
                     updateTable(res.caps);
                     updateWarningList(res.caps, res.log, res.warning_log);
                     drawHeatmap(res.caps);
                     checkAutoAlarm(res.caps, res.critical_alarms, res.alarm_threshold);
                 })
                 .catch(err => console.error('强制刷新数据失败:', err));
+        }
+
+        // ===================== 报警参数配置 =====================
+        
+        // 加载当前配置
+        function loadConfig() {
+            fetch("/api/config")
+                .then(res => res.json())
+                .then(data => {
+                    document.getElementById('alarmDepthInput').value = data.alarm_depth;
+                    document.getElementById('warningTimeInput').value = data.warning_time;
+                    WARNING_TIME_THRESHOLD = data.warning_time;
+                })
+                .catch(err => console.error('加载配置失败:', err));
+        }
+        
+        // 应用配置
+        function applyConfig() {
+            const alarmDepth = parseFloat(document.getElementById('alarmDepthInput').value);
+            const warningTime = parseInt(document.getElementById('warningTimeInput').value);
+            const statusEl = document.getElementById('configStatus');
+            
+            // 验证输入
+            if (isNaN(alarmDepth) || alarmDepth < 0.05 || alarmDepth > 2.0) {
+                statusEl.textContent = '报警深度范围: 0.05-2.0m';
+                statusEl.className = 'config-status error';
+                return;
+            }
+            if (isNaN(warningTime) || warningTime < 1 || warningTime > 60) {
+                statusEl.textContent = '预警时间范围: 1-60秒';
+                statusEl.className = 'config-status error';
+                return;
+            }
+            
+            // 按钮状态
+            const btn = document.querySelector('.config-apply-btn');
+            btn.innerHTML = '<span class="btn-icon">⏳</span><span>应用中...</span>';
+            btn.disabled = true;
+            
+            fetch("/api/config", {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    alarm_depth: alarmDepth,
+                    warning_time: warningTime
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    statusEl.textContent = '配置已同步';
+                    statusEl.className = 'config-status';
+                    btn.innerHTML = '<span class="btn-icon">✓</span><span>应用配置</span>';
+                    btn.disabled = false;
+                    // 3秒后清除状态
+                    setTimeout(() => { statusEl.textContent = ''; }, 3000);
+                } else {
+                    statusEl.textContent = '配置失败';
+                    statusEl.className = 'config-status error';
+                    btn.innerHTML = '<span class="btn-icon">✓</span><span>应用配置</span>';
+                    btn.disabled = false;
+                }
+            })
+            .catch(err => {
+                statusEl.textContent = '网络错误';
+                statusEl.className = 'config-status error';
+                btn.innerHTML = '<span class="btn-icon">✓</span><span>应用配置</span>';
+                btn.disabled = false;
+            });
         }
 
         // 页面加载初始化
@@ -1355,6 +1505,7 @@
             initCapPositions();  // 初始化泳帽位置（但不显示）
             initWebSocket();  // 初始化WebSocket连接
             initSimulationStatus();  // 初始化模拟数据状态（根据状态显示泳帽）
+            loadConfig();  // 加载报警参数配置
             setInterval(moveCaps, 100);
             setInterval(freshAllData, 5000);
             setInterval(updateTime, 1000);
