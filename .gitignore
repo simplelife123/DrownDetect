@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# Database (auto-generated at runtime)
+*.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+Thumbs.db
+.DS_Store
+
+# ESP32 build artifacts
+esp32/swim_hat/build/
+esp32/swim_hat/*.elf
+esp32/swim_hat/*.bin
