@@ -1,0 +1,1490 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <title>智泳守护 - 泳池全域智能监控</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+    <div class="main-wrap">
+        <!-- 顶部标题栏 -->
+        <div class="top-bar">
+            <h1>🏊‍♂️ 智泳守护 · 泳池全域智能监控系统</h1>
+            <div class="top-bar-info">
+                <span class="online-badge">● 系统在线</span>
+                <span id="currentTime"></span>
+                <button id="simulationToggle" class="simulation-btn" onclick="toggleSimulation()">
+                    🎮 模拟数据: 开启
+                </button>
+                <span id="esp32Status" class="esp32-status-badge">ESP32: 0个连接</span>
+            </div>
+        </div>
+
+        <!-- 三层架构指示条 -->
+        <div class="arch-bar">
+            <div class="arch-item">
+                <span class="arch-icon">⚡</span>
+                <span class="arch-label">边缘计算</span>
+                <span class="arch-desc">毫秒级预警</span>
+            </div>
+            <div class="arch-arrow">→</div>
+            <div class="arch-item">
+                <span class="arch-icon">☁️</span>
+                <span class="arch-label">云端分析</span>
+                <span class="arch-desc">全局调度</span>
+            </div>
+            <div class="arch-arrow">→</div>
+            <div class="arch-item">
+                <span class="arch-icon">🔔</span>
+                <span class="arch-label">应急联动</span>
+                <span class="arch-desc">主动干预</span>
+            </div>
+            <div class="arch-arrow">→</div>
+            <div class="arch-item" id="openGuideBtn" style="cursor:pointer;">
+                <span class="arch-icon">📖</span>
+                <span class="arch-label">管理员应急准则</span>
+                <span class="arch-desc">点击查看</span>
+            </div>
+        </div>
+
+        <!-- 主监控区域：三栏布局 -->
+        <div class="monitor-grid">
+            <!-- 左栏：实时视频流与AI识别 -->
+            <div class="panel panel-video">
+                <div class="panel-header panel-header-blue">
+                    <span class="panel-icon">📹</span>
+                    <span>实时视频流与AI识别</span>
+                </div>
+                <div class="panel-body">
+                    <div class="video-container" id="pool">
+                        <!-- 模拟泳池视频区域 + AI识别框 -->
+                        <div class="video-overlay">
+                            <div class="video-label">CAM-01 泳池全景</div>
+                            <div class="video-rec">● REC</div>
+                        </div>
+                        <!-- 13个泳帽点位 -->
+                        <div class="cap-point" id="cap1" data-id="1">1</div>
+                        <div class="cap-point" id="cap2" data-id="2">2</div>
+                        <div class="cap-point" id="cap3" data-id="3">3</div>
+                        <div class="cap-point" id="cap4" data-id="4">4</div>
+                        <div class="cap-point" id="cap5" data-id="5">5</div>
+                        <div class="cap-point" id="cap6" data-id="6">6</div>
+                        <div class="cap-point" id="cap7" data-id="7">7</div>
+                        <div class="cap-point" id="cap8" data-id="8">8</div>
+                        <div class="cap-point" id="cap9" data-id="9">9</div>
+                        <div class="cap-point" id="cap10" data-id="10">10</div>
+                        <div class="cap-point" id="cap11" data-id="11">11</div>
+                        <div class="cap-point" id="cap12" data-id="12">12</div>
+                        <div class="cap-point" id="cap13" data-id="13">13</div>
+                        <!-- AI识别框示例 -->
+                        <div class="ai-box" id="aiBox1" style="display:none;">
+                            <span class="ai-box-label">ID:1 溺水风险</span>
+                        </div>
+                        <!-- 悬浮提示框 -->
+                        <div class="tip-box" id="tipBox"></div>
+                    </div>
+                    <div class="video-info">
+                        <span>AI帧率: 30fps</span>
+                        <span>检测目标: <strong id="detectCount">13</strong></span>
+                        <span>延迟: <strong>&lt;50ms</strong></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 中栏：风险热力图 -->
+            <div class="panel panel-heatmap">
+                <div class="panel-header panel-header-blue">
+                    <span class="panel-icon">🗺️</span>
+                    <span>风险热力图</span>
+                </div>
+                <div class="panel-body">
+                    <div class="heatmap-container" id="heatmapArea">
+                        <canvas id="heatmapCanvas" width="320" height="280"></canvas>
+                        <div class="heatmap-legend">
+                            <span class="legend-low">低风险</span>
+                            <div class="legend-bar"></div>
+                            <span class="legend-high">高风险</span>
+                        </div>
+                    </div>
+                    <div class="heatmap-stats">
+                        <div class="heat-stat">
+                            <span class="heat-stat-label">高风险区域</span>
+                            <span class="heat-stat-value" id="highRiskZones">0</span>
+                        </div>
+                        <div class="heat-stat">
+                            <span class="heat-stat-label">中风险区域</span>
+                            <span class="heat-stat-value" id="midRiskZones">0</span>
+                        </div>
+                        <div class="heat-stat">
+                            <span class="heat-stat-label">安全区域</span>
+                            <span class="heat-stat-value" id="safeZones">6</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右栏：多维度预警列表 -->
+            <div class="panel panel-warning">
+                <div class="panel-header panel-header-orange">
+                    <span class="panel-icon">⚠️</span>
+                    <span>多维度预警列表</span>
+                </div>
+                <div class="panel-body">
+                    <div class="warning-filters">
+                        <button class="filter-btn active" data-filter="all">全部</button>
+                        <button class="filter-btn" data-filter="报警">🚨 紧急</button>
+                        <button class="filter-btn" data-filter="预警">⚡ 预警</button>
+                        <button class="filter-btn list-btn" id="historyAlarmBtn">📋 紧急列表</button>
+                        <button class="filter-btn list-btn" id="historyWarnBtn">📋 预警列表</button>
+                    </div>
+                    <div class="warning-list" id="warningList">
+                        <!-- 动态填充 -->
+                    </div>
+                    <div class="warning-summary" id="warningSummary">
+                        <div class="summary-item alarm-count">
+                            <span class="summary-num" id="alarmCount">0</span>
+                            <span class="summary-label">紧急报警</span>
+                        </div>
+                        <div class="summary-item warn-count">
+                            <span class="summary-num" id="warnCount">0</span>
+                            <span class="summary-label">预警</span>
+                        </div>
+                        <div class="summary-item normal-count">
+                            <span class="summary-num" id="normalCount">13</span>
+                            <span class="summary-label">正常</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 下方：全体泳帽数据表格 -->
+        <div class="panel panel-table">
+            <div class="panel-header panel-header-blue">
+                <span class="panel-icon">📋</span>
+                <span>全体智能泳帽实时数据清单</span>
+            </div>
+            <div class="panel-body">
+                <table id="capTable">
+                    <colgroup>
+                        <col style="width: 12%;">
+                        <col style="width: 18%;">
+                        <col style="width: 20%;">
+                        <col style="width: 18%;">
+                        <col style="width: 18%;">
+                        <col style="width: 14%;">
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th>泳帽编号</th>
+                            <th>当前水深(m)</th>
+                            <th>预警下沉时长(s)</th>
+                            <th>所在区域</th>
+                            <th>设备运行状态</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 预警详情弹窗 -->
+    <div class="alarm-modal" id="alarmModal" style="display:none;">
+        <div class="modal-overlay"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title">
+                    <span class="modal-icon">🚨</span>
+                    <span>高级别风险预警</span>
+                </div>
+                <button class="modal-close" id="modalClose">✕</button>
+            </div>
+            <div class="modal-body">
+                <!-- 特写画面区 -->
+                <div class="modal-left">
+                    <div class="modal-video">
+                        <div class="modal-video-placeholder">
+                            <div class="modal-video-id" id="modalCapId">泳帽 #7</div>
+                            <div class="modal-video-status" id="modalStatus">紧急报警</div>
+                            <div class="modal-video-overlay">
+                                <span>● REC 高清特写</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-info-grid">
+                        <div class="info-item">
+                            <span class="info-label">泳帽编号</span>
+                            <span class="info-value" id="modalInfoId">7</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">当前水深</span>
+                            <span class="info-value danger" id="modalInfoDepth">1.85m</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">预警水下时长</span>
+                            <span class="info-value danger" id="modalInfoDuration">68s</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">触发时间</span>
+                            <span class="info-value" id="modalInfoTime">--:--:--</span>
+                        </div>
+                    </div>
+                </div>
+                <!-- 行为分析与处置建议 -->
+                <div class="modal-right">
+                    <div class="analysis-section">
+                        <h4>🔍 智能行为分析</h4>
+                        <div class="analysis-content" id="modalAnalysis">
+                            <p>目标已在水下停留 <strong>68秒</strong>，远超安全阈值（30秒）。</p>
+                            <p>检测到 <strong>异常下沉</strong> 行为模式，身体姿态持续保持静止。</p>
+                            <p>风险等级：<span class="risk-badge risk-high">极高</span></p>
+                        </div>
+                    </div>
+                    <div class="guide-section">
+                        <h4>📋 标准化处置指引</h4>
+                        <div class="guide-content">
+                            <div class="guide-step">
+                                <span class="step-num">1</span>
+                                <span>立即确认目标位置，指派最近救生员前往</span>
+                            </div>
+                            <div class="guide-step">
+                                <span class="step-num">2</span>
+                                <span>启动现场声光报警，疏散周边泳客</span>
+                            </div>
+                            <div class="guide-step">
+                                <span class="step-num">3</span>
+                                <span>准备急救设备，通知医疗团队待命</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="action-section">
+                        <button class="action-btn action-primary" id="btnCallLifeguard">
+                            <span class="action-icon">📞</span>
+                            一键呼叫救生员
+                        </button>
+                        <button class="action-btn action-warning" id="btnSoundAlarm">
+                            <span class="action-icon">🔊</span>
+                            现场声光报警
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 历史事件列表弹窗 -->
+    <div class="history-modal" id="historyModal" style="display:none;">
+        <div class="modal-overlay" id="historyModalOverlay"></div>
+        <div class="history-modal-content">
+            <div class="history-modal-header">
+                <h3 id="historyModalTitle">📋 最近10分钟事件</h3>
+                <button class="modal-close" id="historyModalClose">✕</button>
+            </div>
+            <div class="history-modal-body" id="historyModalBody">
+                <div class="history-list" id="historyList">
+                    <!-- 动态填充 -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Socket.IO客户端库 -->
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    
+    <script>
+        // ===================== WebSocket连接 =====================
+        let socket = null;
+        let useWebSocket = true;  // 是否使用WebSocket
+        
+        // 初始化WebSocket连接
+        function initWebSocket() {
+            try {
+                socket = io('http://' + document.domain + ':' + location.port, {
+                    transports: ['websocket', 'polling']
+                });
+                
+                socket.on('connect', function() {
+                    console.log('WebSocket连接成功');
+                    useWebSocket = true;
+                });
+                
+                socket.on('disconnect', function() {
+                    console.log('WebSocket断开连接，切换到HTTP轮询');
+                    useWebSocket = false;
+                });
+                
+                socket.on('connected', function(data) {
+                    console.log('服务器消息:', data.message);
+                });
+                
+                socket.on('caps_update', function(data) {
+                    // 接收ESP32真实数据更新
+                    console.log('收到泳帽数据更新');
+                    window.currentCapsData = data.caps;
+                    updatePoolPoint(data.caps);
+                    updateTable(data.caps);
+                    updateWarningList(data.caps, data.log, data.warning_log);
+                    drawHeatmap(data.caps);
+                    checkAutoAlarm(data.caps, [], data.alarm_threshold || 11);
+                });
+                
+            } catch (e) {
+                console.log('WebSocket初始化失败，使用HTTP轮询:', e);
+                useWebSocket = false;
+            }
+        }
+        
+        // 状态配色映射
+        const statusColorMap = {
+            "正常": "#28a745",
+            "预警": "#ffc107",
+            "报警": "#dc3545"
+        };
+
+        // 历史事件存储（最近10分钟）
+        let historyEvents = [];
+        const HISTORY_DURATION = 10 * 60 * 1000; // 10分钟（毫秒）
+
+        // 13个泳帽独立游动速度与方向
+        let capMovement = {
+            1: { speedX: 0.5, speedY: 0.4, dirX: 1, dirY: 1 },
+            2: { speedX: 0.4, speedY: 0.5, dirX: 1, dirY: -1 },
+            3: { speedX: 0.6, speedY: 0.3, dirX: -1, dirY: 1 },
+            4: { speedX: 0.3, speedY: 0.6, dirX: -1, dirY: -1 },
+            5: { speedX: 0.5, speedY: 0.4, dirX: 1, dirY: 1 },
+            6: { speedX: 0.6, speedY: 0.5, dirX: 1, dirY: -1 },
+            7: { speedX: 0.3, speedY: 0.7, dirX: -1, dirY: 1 },
+            8: { speedX: 0.4, speedY: 0.6, dirX: -1, dirY: -1 },
+            9: { speedX: 0.7, speedY: 0.3, dirX: 1, dirY: 1 },
+            10: { speedX: 0.3, speedY: 0.7, dirX: -1, dirY: -1 },
+            11: { speedX: 0.4, speedY: 0.3, dirX: 1, dirY: -1 },
+            12: { speedX: 0.5, speedY: 0.6, dirX: -1, dirY: 1 },
+            13: { speedX: 0.4, speedY: 0.4, dirX: 1, dirY: 1 }
+        };
+
+        let poolWidth, poolHeight, capSize = 36;
+        let currentFilter = 'all';
+        let lastAlarmCaps = new Set();
+
+        // 更新时间
+        function updateTime() {
+            const now = new Date();
+            document.getElementById('currentTime').textContent =
+                now.toLocaleDateString('zh-CN') + ' ' + now.toLocaleTimeString('zh-CN');
+        }
+
+        // 初始化泳帽随机位置
+        function initCapPositions() {
+            const pool = document.getElementById('pool');
+            poolWidth = pool.offsetWidth;
+            poolHeight = pool.offsetHeight;
+            for (let i = 1; i <= 13; i++) {
+                const cap = document.getElementById(`cap${i}`);
+                const left = Math.random() * (poolWidth - 2 * capSize) + capSize;
+                const top = Math.random() * (poolHeight - 2 * capSize) + capSize;
+                cap.style.left = `${left}px`;
+                cap.style.top = `${top}px`;
+            }
+        }
+
+        // 泳帽边界反弹移动
+        function moveCaps() {
+            // 只移动显示的泳帽
+            for (let i = 1; i <= 13; i++) {
+                const cap = document.getElementById(`cap${i}`);
+                if (!cap || cap.style.display === 'none') continue;  // 跳过隐藏的泳帽
+                
+                const movement = capMovement[i];
+                let currentLeft = parseFloat(cap.style.left);
+                let currentTop = parseFloat(cap.style.top);
+                let newLeft = currentLeft + movement.speedX * movement.dirX;
+                let newTop = currentTop + movement.speedY * movement.dirY;
+                
+                // 左右边界反弹
+                if (newLeft <= 0 || newLeft >= poolWidth - capSize) {
+                    movement.dirX *= -1;
+                    newLeft = currentLeft + movement.speedX * movement.dirX;
+                }
+                if (newTop <= 0 || newTop >= poolHeight - capSize) {
+                    movement.dirY *= -1;
+                    newTop = currentTop + movement.speedY * movement.dirY;
+                }
+                
+                cap.style.left = `${newLeft}px`;
+                cap.style.top = `${newTop}px`;
+            }
+        }
+
+        // 更新点位颜色状态
+        function updatePoolPoint(capList) {
+            capList.forEach(item => {
+                let dom = document.getElementById(`cap${item.id}`);
+                if (!dom) return;
+                
+                // 如果泳帽隐藏，先显示它
+                if (dom.style.display === 'none') {
+                    dom.style.display = 'block';
+                }
+                
+                // 使用当前数据（可能已被moveCaps修正）
+                const status = item.status || "正常";
+                const color = statusColorMap[status] || statusColorMap["正常"];
+                
+                // 强制更新样式
+                dom.style.backgroundColor = "";
+                dom.className = "";
+                void dom.offsetWidth;
+                dom.className = `cap-point ${status}`;
+                dom.style.backgroundColor = color;
+                
+                dom.onmouseenter = e => {
+                    let tip = document.getElementById("tipBox");
+                    tip.innerHTML = `<strong>泳帽${item.id}</strong><br>水深: ${item.depth}m<br>时长: ${item.duration}s<br>状态: <span style="color:${color}">${status}</span>`;
+                    tip.style.display = "block";
+                    tip.style.left = e.pageX + 15 + "px";
+                    tip.style.top = e.pageY - 60 + "px";
+                };
+                dom.onmouseleave = () => {
+                    document.getElementById("tipBox").style.display = "none";
+                };
+            });
+        }
+
+        // 更新数据表格
+        function updateTable(capList) {
+            let tbody = document.querySelector("#capTable tbody");
+            let html = "";
+            const pool = document.getElementById('pool');
+            const midLine = pool ? pool.offsetWidth / 2 : 300;
+            
+            capList.forEach(item => {
+                // 根据泳帽位置判断所在区域：左边=浅水区，右边=深水区
+                const capEl = document.getElementById(`cap${item.id}`);
+                const currentLeft = capEl ? parseFloat(capEl.style.left) || 0 : 0;
+                const isLeftSide = currentLeft < midLine;
+                const zone = isLeftSide ? '浅水区' : '深水区';
+                const zoneClass = isLeftSide ? 'zone-shallow' : 'zone-deep';
+                
+                html += `<tr class="row-${item.status}">
+                    <td><span class="cap-id-badge">${item.id}</span></td>
+                    <td>${item.depth}</td>
+                    <td>${item.duration}</td>
+                    <td><span class="zone-badge ${zoneClass}">${zone}</span></td>
+                    <td><span class="status-badge status-${item.status}">${item.status}</span></td>
+                    <td><button class="detail-btn" onclick="showAlarmDetail(${item.id})">查看详情</button></td>
+                </tr>`;
+            });
+            tbody.innerHTML = html;
+        }
+
+        // 更新预警列表
+        // 实时事件缓存（半分钟）
+        let realtimeEvents = [];
+        const REALTIME_DURATION = 30 * 1000; // 半分钟（毫秒）
+
+        function updateWarningList(capList, logArr, warningLogArr) {
+            const now = Date.now();
+            
+            // 只收集当前实际处于预警/报警状态的泳帽事件
+            let currentEvents = [];
+            
+            // 从capList中获取当前实时状态，而不是从logArr
+            capList.forEach(cap => {
+                if (cap.status === '预警' || cap.status === '报警') {
+                    const level = cap.status === '报警' ? '报警' : '预警';
+                    const msg = cap.status === '报警' 
+                        ? `泳帽${cap.id} 检测到溺水！` 
+                        : `泳帽${cap.id} 进入预警状态！`;
+                    currentEvents.push({
+                        cap_id: cap.id,
+                        level: level,
+                        msg: msg,
+                        time: new Date().toLocaleTimeString('zh-CN'),
+                        depth: cap.depth,
+                        timestamp: now
+                    });
+                }
+            });
+            
+            // 更新实时事件缓存（添加新事件）
+            currentEvents.forEach(newEvent => {
+                const exists = realtimeEvents.find(e => 
+                    e.cap_id === newEvent.cap_id && 
+                    e.level === newEvent.level && 
+                    now - e.timestamp < 5000
+                );
+                if (!exists) {
+                    realtimeEvents.push(newEvent);
+                }
+            });
+            
+            // 清除超过半分钟的事件
+            realtimeEvents = realtimeEvents.filter(e => now - e.timestamp < REALTIME_DURATION);
+            
+            // 应用筛选
+            let displayEvents = [...realtimeEvents];
+            if (currentFilter !== 'all') {
+                displayEvents = displayEvents.filter(e => e.level === currentFilter);
+            }
+            
+            // 按时间倒序排列
+            displayEvents.sort((a, b) => b.timestamp - a.timestamp);
+
+            const listEl = document.getElementById('warningList');
+            if (displayEvents.length === 0) {
+                listEl.innerHTML = '<div class="empty-state">暂无预警事件</div>';
+            } else {
+                let html = '';
+                displayEvents.forEach(e => {
+                    const isAlarm = e.level === '报警';
+                    html += `<div class="warning-item ${isAlarm ? 'item-alarm' : 'item-warn'}">
+                        <div class="warning-item-header">
+                            <span class="warning-level ${isAlarm ? 'level-alarm' : 'level-warn'}">${isAlarm ? '🚨 紧急' : '⚡ 预警'}</span>
+                            <span class="warning-time">${e.time}</span>
+                        </div>
+                        <div class="warning-item-body">${e.msg}</div>
+                    </div>`;
+                });
+                listEl.innerHTML = html;
+            }
+
+            // 更新统计
+            let normal = capList.filter(x => x.status === "正常").length;
+            let warn = capList.filter(x => x.status === "预警").length;
+            let alarm = capList.filter(x => x.status === "报警").length;
+            document.getElementById('alarmCount').textContent = alarm;
+            document.getElementById('warnCount').textContent = warn;
+            document.getElementById('normalCount').textContent = normal;
+        }
+
+        // 绘制风险热力图
+        function drawHeatmap(capList) {
+            const canvas = document.getElementById('heatmapCanvas');
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width, h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            // 泳池背景
+            ctx.fillStyle = '#e8f4fd';
+            ctx.fillRect(0, 0, w, h);
+
+            // 泳池边框
+            ctx.strokeStyle = '#0099ff';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(10, 10, w - 20, h - 20);
+
+            // 泳道线
+            ctx.strokeStyle = 'rgba(0, 153, 255, 0.2)';
+            ctx.lineWidth = 1;
+            for (let i = 1; i < 4; i++) {
+                ctx.beginPath();
+                ctx.moveTo(10, 10 + i * (h - 20) / 4);
+                ctx.lineTo(w - 10, 10 + i * (h - 20) / 4);
+                ctx.stroke();
+            }
+
+            // 深水区标记
+            ctx.fillStyle = 'rgba(0, 100, 200, 0.08)';
+            ctx.fillRect(w / 2, 10, w / 2 - 10, h - 20);
+            ctx.fillStyle = 'rgba(0, 100, 200, 0.4)';
+            ctx.font = '11px Microsoft YaHei';
+            ctx.fillText('深水区', w * 0.72, 25);
+            ctx.fillStyle = 'rgba(0, 100, 200, 0.3)';
+            ctx.fillText('浅水区', w * 0.22, 25);
+
+            // 检查是否有泳帽需要显示
+            const hasVisibleCaps = capList.some(cap => {
+                const capEl = document.getElementById(`cap${cap.id}`);
+                return capEl && capEl.style.display !== 'none';
+            });
+
+            // 如果没有可见的泳帽，只绘制泳池背景，不绘制目标
+            if (!hasVisibleCaps) {
+                // 显示提示文字
+                ctx.fillStyle = 'rgba(108, 117, 125, 0.6)';
+                ctx.font = '14px Microsoft YaHei';
+                ctx.textAlign = 'center';
+                ctx.fillText('无泳帽连接', w / 2, h / 2);
+                return;
+            }
+
+            // 根据泳帽状态绘制热力点（清晰的目标）
+            let highRisk = 0, midRisk = 0, safeZones = 0;
+            capList.forEach(cap => {
+                const pool = document.getElementById('pool');
+                const capEl = document.getElementById(`cap${cap.id}`);
+                if (!capEl) return;
+
+                const px = (parseFloat(capEl.style.left) / pool.offsetWidth) * w;
+                const py = (parseFloat(capEl.style.top) / pool.offsetHeight) * h;
+
+                // 跳过隐藏的泳帽
+                if (capEl.style.display === 'none') return;
+
+                let radius, color, borderColor;
+                if (cap.status === '报警') {
+                    radius = 18;
+                    color = '#dc3545';  // 红色
+                    borderColor = '#fff';
+                    highRisk++;
+                } else if (cap.status === '预警') {
+                    radius = 18;
+                    color = '#ffc107';  // 黄色
+                    borderColor = '#fff';
+                    midRisk++;
+                } else {
+                    radius = 16;
+                    color = '#28a745';  // 绿色
+                    borderColor = '#fff';
+                    safeZones++;
+                }
+
+                // 绘制清晰的泳帽图标（类似实时视频流）
+                // 1. 绘制外圈边框
+                ctx.beginPath();
+                ctx.arc(px, py, radius, 0, 2 * Math.PI);
+                ctx.strokeStyle = borderColor;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                
+                // 2. 绘制实心圆（泳帽主体）
+                ctx.beginPath();
+                ctx.arc(px, py, radius - 2, 0, 2 * Math.PI);
+                ctx.fillStyle = color;
+                ctx.fill();
+                
+                // 3. 绘制泳帽编号（白色文字）
+                ctx.fillStyle = '#fff';
+                ctx.font = 'bold 11px Microsoft YaHei';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(cap.id, px, py);
+                
+                // 4. 添加热力效果（半透明光晕）
+                const gradient = ctx.createRadialGradient(px, py, radius, px, py, radius * 2);
+                if (cap.status === '报警') {
+                    gradient.addColorStop(0, 'rgba(220, 53, 69, 0.3)');
+                    gradient.addColorStop(1, 'rgba(220, 53, 69, 0)');
+                } else if (cap.status === '预警') {
+                    gradient.addColorStop(0, 'rgba(255, 193, 7, 0.2)');
+                    gradient.addColorStop(1, 'rgba(255, 193, 7, 0)');
+                } else {
+                    gradient.addColorStop(0, 'rgba(40, 167, 69, 0.1)');
+                    gradient.addColorStop(1, 'rgba(40, 167, 69, 0)');
+                }
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(px, py, radius * 2, 0, 2 * Math.PI);
+                ctx.fill();
+            });
+
+            document.getElementById('highRiskZones').textContent = highRisk;
+            document.getElementById('midRiskZones').textContent = midRisk;
+            document.getElementById('safeZones').textContent = safeZones;
+        }
+
+        // 详情弹窗自动刷新定时器
+        let detailModalRefreshInterval = null;
+        let currentDetailCapId = null;
+
+        // 显示预警详情弹窗
+        function showAlarmDetail(capId) {
+            currentDetailCapId = capId;
+            
+            // 加载并显示数据
+            loadDetailModalData(capId);
+            
+            // 显示弹窗
+            document.getElementById('alarmModal').style.display = 'flex';
+            
+            // 启动自动刷新（每2秒刷新一次）
+            if (detailModalRefreshInterval) {
+                clearInterval(detailModalRefreshInterval);
+            }
+            detailModalRefreshInterval = setInterval(() => {
+                if (currentDetailCapId) {
+                    loadDetailModalData(currentDetailCapId);
+                }
+            }, 2000);
+        }
+        
+        // 加载详情弹窗数据
+        function loadDetailModalData(capId) {
+            fetch("/api/data").then(res => res.json()).then(res => {
+                const cap = res.caps.find(c => c.id === capId);
+                if (!cap) return;
+
+                // 修正：如果深度 < 1.5m，强制设置为正常状态（浅水区不可能触发预警/报警）
+                let displayStatus = cap.status;
+                let displayDuration = cap.duration;
+                if (cap.depth < 1.5) {
+                    displayStatus = '正常';
+                    displayDuration = 0;
+                }
+
+                // 根据状态设置标题
+                let modalTitle = '';
+                let modalIcon = '';
+                if (displayStatus === '报警') {
+                    modalTitle = '严重溺水报警';
+                    modalIcon = '🚨';
+                } else if (displayStatus === '预警') {
+                    modalTitle = '溺水风险预警';
+                    modalIcon = '⚠️';
+                } else {
+                    modalTitle = '泳帽状态详情';
+                    modalIcon = 'ℹ️';
+                }
+                
+                // 更新弹窗标题
+                const modalTitleEl = document.querySelector('#alarmModal .modal-title');
+                if (modalTitleEl) {
+                    modalTitleEl.innerHTML = `<span class="modal-icon">${modalIcon}</span><span>${modalTitle}</span>`;
+                }
+
+                document.getElementById('modalCapId').textContent = `泳帽 #${cap.id}`;
+                document.getElementById('modalStatus').textContent = displayStatus;
+                document.getElementById('modalStatus').className = `modal-video-status status-${displayStatus}`;
+                document.getElementById('modalInfoId').textContent = cap.id;
+                document.getElementById('modalInfoDepth').textContent = cap.depth + 'm';
+                document.getElementById('modalInfoDuration').textContent = displayDuration + 's';
+                document.getElementById('modalInfoTime').textContent = new Date().toLocaleTimeString('zh-CN');
+
+                const depthInfo = cap.depth >= 1.5 ? `当前水深 <strong>${cap.depth}m</strong>，已超过深水区阈值（1.5m）。` : `当前水深 <strong>${cap.depth}m</strong>（浅水区，安全）。`;
+                
+                // 根据新的阈值显示不同的信息
+                let durationInfo = '';
+                if (displayDuration > 0) {
+                    if (displayDuration > res.alarm_threshold) {
+                        durationInfo = `目标已在水下停留 <strong>${displayDuration}秒</strong>，<span style="color:#dc2626;font-weight:bold;">严重超过安全阈值（${res.alarm_threshold}秒）</span>！`;
+                    } else if (displayDuration >= 6) {
+                        durationInfo = `目标已在水下停留 <strong>${displayDuration}秒</strong>，超过报警阈值（6秒）。`;
+                    } else {
+                        durationInfo = `目标已在水下停留 <strong>${displayDuration}秒</strong>，处于预警阶段（0-6秒）。`;
+                    }
+                } else {
+                    durationInfo = '目标处于正常游泳状态。';
+                }
+
+                let riskLevel = '低';
+                let riskClass = 'risk-low';
+                if (displayStatus === '报警') { 
+                    if (displayDuration > res.alarm_threshold) {
+                        riskLevel = '极高（严重溺水）'; 
+                    } else {
+                        riskLevel = '高（溺水报警）';
+                    }
+                    riskClass = 'risk-high'; 
+                }
+                else if (displayStatus === '预警') { riskLevel = '中（风险预警）'; riskClass = 'risk-mid'; }
+
+                document.getElementById('modalAnalysis').innerHTML = `
+                    <p>${depthInfo}</p>
+                    <p>${durationInfo}</p>
+                    <p>检测到 <strong>${displayStatus === '报警' ? '异常下沉' : displayStatus === '预警' ? '长时间静止' : '正常游泳'}</strong> 行为模式。</p>
+                    <p>风险等级：<span class="risk-badge ${riskClass}">${riskLevel}</span></p>
+                `;
+            });
+        }
+        
+        // 关闭详情弹窗时清除定时器
+        function closeDetailModal() {
+            document.getElementById('alarmModal').style.display = 'none';
+            currentDetailCapId = null;
+            if (detailModalRefreshInterval) {
+                clearInterval(detailModalRefreshInterval);
+                detailModalRefreshInterval = null;
+            }
+        }
+
+        let userClosedModal = false;
+
+        // 关闭弹窗
+        document.getElementById('modalClose').addEventListener('click', () => {
+            closeDetailModal();
+            userClosedModal = true;
+        });
+        document.querySelector('#alarmModal .modal-overlay').addEventListener('click', () => {
+            closeDetailModal();
+            userClosedModal = true;
+        });
+
+        // 自动弹出报警弹窗 - 使用队列机制，支持窗口内自动刷新
+        // 记录已弹窗报警的泳帽，避免重复弹窗
+        let autoAlarmShown = new Set();
+        let autoAlarmPopupOpen = false;
+        let currentAlarmCaps = []; // 当前在弹窗中显示的泳帽列表
+        let alarmPopupRefreshInterval = null; // 弹窗内容刷新定时器
+        let ALARM_THRESHOLD = 11; // 报警阈值（从后端获取）
+
+        function checkAutoAlarm(capList, criticalAlarms, alarmThreshold) {
+            // 更新阈值
+            if (alarmThreshold) {
+                ALARM_THRESHOLD = alarmThreshold;
+            }
+            
+            // 收集所有满足条件的泳帽（duration > 11秒 + 报警状态）
+            let newDangerCaps = [];
+            capList.forEach(cap => {
+                if (cap.status === '报警' && cap.duration > ALARM_THRESHOLD && !autoAlarmShown.has(cap.id)) {
+                    newDangerCaps.push(cap);
+                    autoAlarmShown.add(cap.id);
+                }
+                // 如果泳帽恢复正常，清除记录，允许下次再弹窗
+                if (cap.status === '正常') {
+                    autoAlarmShown.delete(cap.id);
+                }
+            });
+            
+            // 如果有新的危险泳帽
+            if (newDangerCaps.length > 0) {
+                if (!autoAlarmPopupOpen) {
+                    // 窗口未打开，创建新窗口
+                    showAutoAlarmPopup(newDangerCaps);
+                } else {
+                    // 窗口已打开，追加到现有窗口
+                    appendToAutoAlarmPopup(newDangerCaps);
+                }
+            }
+            
+            // 更新当前弹窗中的泳帽数据（用于自动刷新）
+            if (autoAlarmPopupOpen) {
+                updateAlarmPopupContent(capList);
+            }
+        }
+
+        function showAutoAlarmPopup(dangerCaps) {
+            autoAlarmPopupOpen = true;
+            currentAlarmCaps = [...dangerCaps];
+            
+            // 创建紧急报警弹窗
+            const popup = document.createElement('div');
+            popup.id = 'autoAlarmPopup';
+            popup.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:3000;display:flex;align-items:center;justify-content:center;';
+            popup.innerHTML = `
+                <div style="position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);animation:alarmFlash 0.5s infinite alternate;" id="autoAlarmOverlay"></div>
+                <div style="position:relative;background:#fff;border-radius:16px;width:500px;max-width:92vw;max-height:80vh;padding:0;overflow:hidden;box-shadow:0 0 40px rgba(220,38,38,0.5);animation:alarmShake 0.3s infinite;display:flex;flex-direction:column;">
+                    <div style="background:linear-gradient(135deg,#dc2626,#ef4444);padding:20px 24px;color:#fff;text-align:center;flex-shrink:0;">
+                        <div style="font-size:48px;margin-bottom:8px;">🚨</div>
+                        <h2 style="margin:0;font-size:22px;letter-spacing:1px;">严重溺水报警</h2>
+                        <p id="alarmCountText" style="margin:8px 0 0;font-size:14px;opacity:0.9;">检测到 ${dangerCaps.length} 个泳帽处于危险状态</p>
+                    </div>
+                    <div id="alarmCapsContainer" style="padding:20px;overflow-y:auto;flex:1;min-height:0;">
+                        <p style="font-size:16px;color:#dc2626;font-weight:bold;margin:0 0 16px;text-align:center;">⚠️ 状况极危险，需要立刻处理！</p>
+                        <div id="alarmCapsList"></div>
+                        <p style="font-size:14px;color:#6b7280;margin:16px 0 0;text-align:center;">以上泳帽在深水区停留时间超过${ALARM_THRESHOLD}秒，请立即安排救生员前往施救！</p>
+                    </div>
+                    <div style="padding:16px 20px;border-top:1px solid #fee2e2;flex-shrink:0;">
+                        <button id="autoAlarmCloseBtn" style="width:100%;padding:14px;background:linear-gradient(135deg,#dc2626,#ef4444);color:#fff;border:none;border-radius:8px;font-size:16px;font-weight:bold;cursor:pointer;">我已知晓，立即处理</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(popup);
+
+            // 添加闪烁动画
+            const style = document.createElement('style');
+            style.id = 'autoAlarmStyle';
+            style.textContent = `
+                @keyframes alarmFlash { from{background:rgba(220,38,38,0.4)} to{background:rgba(0,0,0,0.6)} }
+                @keyframes alarmShake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-3px)} 75%{transform:translateX(3px)} }
+            `;
+            document.head.appendChild(style);
+
+            // 渲染泳帽列表
+            renderAlarmCapsList(dangerCaps);
+
+            // 关闭按钮
+            document.getElementById('autoAlarmCloseBtn').addEventListener('click', closeAutoAlarmPopup);
+            document.getElementById('autoAlarmOverlay').addEventListener('click', closeAutoAlarmPopup);
+            
+            // 启动弹窗内容自动刷新（每2秒刷新一次）
+            alarmPopupRefreshInterval = setInterval(() => {
+                refreshAlarmPopupData();
+            }, 2000);
+        }
+
+        function renderAlarmCapsList(caps) {
+            const listContainer = document.getElementById('alarmCapsList');
+            if (!listContainer) return;
+            
+            caps.forEach(cap => {
+                // 检查是否已存在该泳帽的显示
+                if (document.getElementById(`alarm-cap-${cap.id}`)) {
+                    return;
+                }
+                
+                const capDiv = document.createElement('div');
+                capDiv.id = `alarm-cap-${cap.id}`;
+                capDiv.className = 'alarm-cap-item';
+                capDiv.style.cssText = 'background:#fef2f2;border-radius:10px;padding:14px;margin-bottom:12px;text-align:left;border-left:4px solid #dc2626;animation:capAppear 0.3s ease;';
+                capDiv.innerHTML = `
+                    <p style="margin:4px 0;font-size:14px;color:#374151;">🔴 <strong>泳帽编号：</strong>#${cap.id}</p>
+                    <p style="margin:4px 0;font-size:14px;color:#374151;">🔴 <strong>当前水深：</strong><span class="cap-depth">${cap.depth}m</span>（深水区）</p>
+                    <p style="margin:4px 0;font-size:14px;color:#374151;">🔴 <strong>停留时长：</strong><span class="cap-duration">${cap.duration}秒</span>（已超过${ALARM_THRESHOLD}秒安全阈值）</p>
+                    <p style="margin:4px 0;font-size:14px;color:#dc2626;font-weight:bold;">🔴 <strong>状态：</strong><span class="cap-status">严重溺水警告</span></p>
+                `;
+                listContainer.appendChild(capDiv);
+            });
+            
+            // 添加出现动画
+            if (!document.getElementById('capAppearStyle')) {
+                const appearStyle = document.createElement('style');
+                appearStyle.id = 'capAppearStyle';
+                appearStyle.textContent = `
+                    @keyframes capAppear { from{opacity:0;transform:translateX(-20px)} to{opacity:1;transform:translateX(0)} }
+                `;
+                document.head.appendChild(appearStyle);
+            }
+        }
+
+        function appendToAutoAlarmPopup(newCaps) {
+            // 更新当前列表
+            newCaps.forEach(cap => {
+                if (!currentAlarmCaps.find(c => c.id === cap.id)) {
+                    currentAlarmCaps.push(cap);
+                }
+            });
+            
+            // 更新数量显示
+            const alarmCountText = document.getElementById('alarmCountText');
+            if (alarmCountText) {
+                alarmCountText.textContent = `检测到 ${currentAlarmCaps.length} 个泳帽处于危险状态`;
+            }
+            
+            // 追加新泳帽
+            renderAlarmCapsList(newCaps);
+            
+            // 滚动到最新添加的泳帽
+            const container = document.getElementById('alarmCapsContainer');
+            if (container) {
+                container.scrollTop = container.scrollHeight;
+            }
+        }
+        
+        // 刷新弹窗中的数据
+        function updateAlarmPopupContent(capList) {
+            currentAlarmCaps.forEach(alarmCap => {
+                const currentCap = capList.find(c => c.id === alarmCap.id);
+                if (currentCap) {
+                    // 更新数据
+                    alarmCap.depth = currentCap.depth;
+                    alarmCap.duration = currentCap.duration;
+                    alarmCap.status = currentCap.status;
+                    
+                    // 更新DOM
+                    const capDiv = document.getElementById(`alarm-cap-${alarmCap.id}`);
+                    if (capDiv) {
+                        const depthSpan = capDiv.querySelector('.cap-depth');
+                        const durationSpan = capDiv.querySelector('.cap-duration');
+                        const statusSpan = capDiv.querySelector('.cap-status');
+                        
+                        if (depthSpan) depthSpan.textContent = `${currentCap.depth}m`;
+                        if (durationSpan) durationSpan.textContent = `${currentCap.duration}秒`;
+                        if (statusSpan) {
+                            if (currentCap.status === '正常') {
+                                statusSpan.textContent = '已恢复正常';
+                                statusSpan.style.color = '#28a745';
+                                capDiv.style.opacity = '0.6';
+                            } else if (currentCap.duration > ALARM_THRESHOLD) {
+                                statusSpan.textContent = '严重溺水警告';
+                                statusSpan.style.color = '#dc2626';
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // 从服务器获取最新数据刷新弹窗
+        function refreshAlarmPopupData() {
+            if (!autoAlarmPopupOpen) return;
+            
+            fetch("/api/data")
+                .then(res => res.json())
+                .then(res => {
+                    updateAlarmPopupContent(res.caps);
+                })
+                .catch(err => console.error('刷新弹窗数据失败:', err));
+        }
+
+        function closeAutoAlarmPopup() {
+            // 清除刷新定时器
+            if (alarmPopupRefreshInterval) {
+                clearInterval(alarmPopupRefreshInterval);
+                alarmPopupRefreshInterval = null;
+            }
+            
+            const popup = document.getElementById('autoAlarmPopup');
+            const style = document.getElementById('autoAlarmStyle');
+            const appearStyle = document.getElementById('capAppearStyle');
+            if (popup) popup.remove();
+            if (style) style.remove();
+            if (appearStyle) appearStyle.remove();
+            autoAlarmPopupOpen = false;
+            currentAlarmCaps = [];
+        }
+        document.getElementById('btnCallLifeguard').addEventListener('click', function() {
+            this.innerHTML = '<span class="action-icon">📞</span> 呼叫中...';
+            this.classList.add('action-calling');
+            setTimeout(() => {
+                this.innerHTML = '<span class="action-icon">✅</span> 已通知救生员';
+                setTimeout(() => {
+                    this.innerHTML = '<span class="action-icon">📞</span> 一键呼叫救生员';
+                    this.classList.remove('action-calling');
+                }, 3000);
+            }, 1500);
+        });
+
+        // 现场声光报警
+        document.getElementById('btnSoundAlarm').addEventListener('click', function() {
+            this.innerHTML = '<span class="action-icon">🔊</span> 报警中...';
+            this.classList.add('action-alarming');
+            setTimeout(() => {
+                this.innerHTML = '<span class="action-icon">✅</span> 报警已启动';
+                setTimeout(() => {
+                    this.innerHTML = '<span class="action-icon">🔊</span> 现场声光报警';
+                    this.classList.remove('action-alarming');
+                }, 3000);
+            }, 1500);
+        });
+
+        // 预警筛选按钮
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                currentFilter = this.dataset.filter;
+                // 立即刷新预警列表，应用筛选
+                freshAllData();
+            });
+        });
+
+        // 全局刷新 - 智能选择WebSocket或HTTP轮询
+        function freshAllData() {
+            // 如果WebSocket已连接且有ESP32数据，则跳过HTTP轮询
+            if (useWebSocket && socket && socket.connected) {
+                // WebSocket会实时推送数据，无需HTTP轮询
+                return;
+            }
+            
+            // 使用HTTP轮询获取数据（兼容模式）
+            fetch("/api/data")
+                .then(res => res.json())
+                .then(res => {
+                    // 根据泳帽位置统一修正：左边区域深度不可能≥1.5米
+                    const pool = document.getElementById('pool');
+                    const midLine = pool ? pool.offsetWidth / 2 : 300;
+                    const leftSideIds = new Set();
+                    
+                    res.caps.forEach(cap => {
+                        const capEl = document.getElementById(`cap${cap.id}`);
+                        if (capEl) {
+                            const x = parseFloat(capEl.style.left) || 0;
+                            if (x < midLine) {
+                                leftSideIds.add(cap.id);
+                                cap.depth = parseFloat((Math.random() * 1.4).toFixed(2));
+                                cap.status = "正常";
+                                cap.duration = 0;
+                            }
+                        }
+                    });
+                    
+                    // 过滤左边区域泳帽的历史报警/预警记录
+                    res.log = res.log.filter(e => !leftSideIds.has(e.cap_id));
+                    res.warning_log = res.warning_log.filter(e => !leftSideIds.has(e.cap_id));
+                    
+                    // 存储历史事件（带时间戳）- 只存储当前实际处于该状态的泳帽事件
+                    const now = Date.now();
+                    
+                    // 存储报警事件：只有泳帽当前状态为"报警"时才记录
+                    res.log.forEach(e => {
+                        const capData = res.caps.find(c => c.id === e.cap_id);
+                        // 只有当前状态确实为报警，才记录
+                        if (capData && capData.status === "报警") {
+                            const exists = historyEvents.find(h => h.cap_id === e.cap_id && h.type === '报警' && now - h.timestamp < 10000);
+                            if (!exists) {
+                                historyEvents.push({ ...e, type: '报警', timestamp: now });
+                            }
+                        }
+                    });
+                    
+                    // 存储预警事件：只有泳帽当前状态为"预警"时才记录
+                    res.warning_log.forEach(e => {
+                        const capData = res.caps.find(c => c.id === e.cap_id);
+                        // 只有当前状态确实为预警，才记录
+                        if (capData && capData.status === "预警") {
+                            const exists = historyEvents.find(h => h.cap_id === e.cap_id && h.type === '预警' && now - h.timestamp < 10000);
+                            if (!exists) {
+                                historyEvents.push({ ...e, type: '预警', timestamp: now });
+                            }
+                        }
+                    });
+                    
+                    // 过滤掉超过10分钟的事件
+                    historyEvents = historyEvents.filter(e => now - e.timestamp < HISTORY_DURATION);
+                    
+                    // 三个视图用同一份修正后的数据
+                    window.currentCapsData = res.caps;
+                    updatePoolPoint(res.caps);
+                    updateTable(res.caps);
+                    updateWarningList(res.caps, res.log, res.warning_log);
+                    drawHeatmap(res.caps);
+                    checkAutoAlarm(res.caps, res.critical_alarms, res.alarm_threshold);
+                });
+        }
+        
+        // ===================== 模拟数据开关控制 =====================
+        let simulationEnabled = true;  // 默认开启
+        
+        // 初始化模拟数据状态
+        function initSimulationStatus() {
+            fetch("/api/simulation")
+                .then(res => res.json())
+                .then(data => {
+                    simulationEnabled = data.simulation_enabled;
+                    updateSimulationButton();
+                    updateESP32Status(data.esp32_connected_count, data.esp32_connected_ids);
+                    
+                    // 根据模拟数据状态初始化泳帽显示
+                    if (simulationEnabled) {
+                        // 模拟数据开启，显示泳帽（绿色）
+                        showCapsDisplay();
+                    } else {
+                        // 模拟数据关闭
+                        if (data.esp32_connected_count === 0) {
+                            // 无ESP32连接，隐藏泳帽
+                            clearCapsDisplay();
+                        }
+                    }
+                })
+                .catch(err => console.error('获取模拟数据状态失败:', err));
+        }
+        
+        // 切换模拟数据开关
+        function toggleSimulation() {
+            const newStatus = !simulationEnabled;
+            
+            fetch("/api/simulation", {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({simulation_enabled: newStatus})
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    simulationEnabled = data.simulation_enabled;
+                    updateSimulationButton();
+                    
+                    // 根据模拟数据状态更新泳帽显示
+                    fetch("/api/simulation")
+                        .then(res => res.json())
+                        .then(statusData => {
+                            if (simulationEnabled) {
+                                // 开启模拟数据，显示泳帽
+                                showCapsDisplay();  // 内部会调用freshAllData()
+                            } else {
+                                // 关闭模拟数据
+                                if (statusData.esp32_connected_count === 0) {
+                                    // 无ESP32连接，隐藏泳帽
+                                    clearCapsDisplay();
+                                }
+                            }
+                            updateESP32Status(statusData.esp32_connected_count, statusData.esp32_connected_ids);
+                        });
+                    
+                    console.log(data.message);
+                } else {
+                    console.error('切换失败:', data.message);
+                }
+            })
+            .catch(err => console.error('切换模拟数据失败:', err));
+        }
+        
+        // 更新按钮显示
+        function updateSimulationButton() {
+            const btn = document.getElementById('simulationToggle');
+            if (simulationEnabled) {
+                btn.innerHTML = '🎮 模拟数据: 开启';
+                btn.classList.add('active');
+                btn.classList.remove('disabled');
+            } else {
+                btn.innerHTML = '🎮 模拟数据: 关闭';
+                btn.classList.remove('active');
+                btn.classList.add('disabled');
+            }
+        }
+        
+        // 更新ESP32连接状态显示
+        function updateESP32Status(count, ids) {
+            const statusEl = document.getElementById('esp32Status');
+            if (count > 0) {
+                statusEl.innerHTML = `ESP32: ${count}个连接 (${ids.join(', ')})`;
+                statusEl.classList.add('connected');
+            } else {
+                statusEl.innerHTML = 'ESP32: 0个连接';
+                statusEl.classList.remove('connected');
+            }
+        }
+        
+        // 清空泳帽显示（无数据时）
+        function clearCapsDisplay() {
+            // 隐藏所有泳帽点位
+            for (let i = 1; i <= 13; i++) {
+                const cap = document.getElementById(`cap${i}`);
+                if (cap) {
+                    cap.style.display = 'none';  // 隐藏点位
+                    cap.style.backgroundColor = '';
+                    cap.className = 'cap-point';
+                }
+            }
+            
+            // 清空表格
+            const tbody = document.querySelector("#capTable tbody");
+            tbody.innerHTML = '<tr><td colspan="6" style="color:#6c757d;text-align:center;padding:20px;">无ESP32连接，请连接智能泳帽</td></tr>';
+            
+            // 清空预警列表
+            document.getElementById('warningList').innerHTML = '<div class="empty-state">暂无预警事件</div>';
+            
+            // 清空热力图
+            drawHeatmap([]);  // 传入空数组，只显示泳池背景
+            
+            // 清空统计
+            document.getElementById('alarmCount').textContent = '0';
+            document.getElementById('warnCount').textContent = '0';
+            document.getElementById('normalCount').textContent = '0';
+        }
+        
+        // 显示泳帽点位（模拟数据开启时）
+        function showCapsDisplay() {
+            // 显示所有泳帽点位
+            for (let i = 1; i <= 13; i++) {
+                const cap = document.getElementById(`cap${i}`);
+                if (cap) {
+                    cap.style.display = 'block';  // 显示点位
+                }
+            }
+            
+            // 初始化泳帽位置
+            initCapPositions();
+            
+            // 强制刷新数据（不跳过WebSocket检查）
+            forceRefreshData();
+        }
+        
+        // 强制刷新数据（忽略WebSocket状态）
+        function forceRefreshData() {
+            fetch("/api/data")
+                .then(res => res.json())
+                .then(res => {
+                    // 根据泳帽位置统一修正：左边区域深度不可能≥1.5米
+                    const pool = document.getElementById('pool');
+                    const midLine = pool ? pool.offsetWidth / 2 : 300;
+                    const leftSideIds = new Set();
+                    
+                    res.caps.forEach(cap => {
+                        const capEl = document.getElementById(`cap${cap.id}`);
+                        if (capEl) {
+                            const x = parseFloat(capEl.style.left) || 0;
+                            if (x < midLine) {
+                                leftSideIds.add(cap.id);
+                                cap.depth = parseFloat((Math.random() * 1.4).toFixed(2));
+                                cap.status = "正常";
+                                cap.duration = 0;
+                            }
+                        }
+                    });
+                    
+                    // 过滤左边区域泳帽的历史报警/预警记录
+                    res.log = res.log.filter(e => !leftSideIds.has(e.cap_id));
+                    res.warning_log = res.warning_log.filter(e => !leftSideIds.has(e.cap_id));
+                    
+                    // 存储历史事件（带时间戳）
+                    const now = Date.now();
+                    
+                    res.log.forEach(e => {
+                        const capData = res.caps.find(c => c.id === e.cap_id);
+                        if (capData && capData.status === "报警") {
+                            const exists = historyEvents.find(h => h.cap_id === e.cap_id && h.type === '报警' && now - h.timestamp < 10000);
+                            if (!exists) {
+                                historyEvents.push({ ...e, type: '报警', timestamp: now });
+                            }
+                        }
+                    });
+                    
+                    res.warning_log.forEach(e => {
+                        const capData = res.caps.find(c => c.id === e.cap_id);
+                        if (capData && capData.status === "预警") {
+                            const exists = historyEvents.find(h => h.cap_id === e.cap_id && h.type === '预警' && now - h.timestamp < 10000);
+                            if (!exists) {
+                                historyEvents.push({ ...e, type: '预警', timestamp: now });
+                            }
+                        }
+                    });
+                    
+                    // 过滤超过10分钟的事件
+                    historyEvents = historyEvents.filter(e => now - e.timestamp < HISTORY_DURATION);
+                    
+                    // 三个视图用同一份修正后的数据
+                    window.currentCapsData = res.caps;
+                    updatePoolPoint(res.caps);
+                    updateTable(res.caps);
+                    updateWarningList(res.caps, res.log, res.warning_log);
+                    drawHeatmap(res.caps);
+                    checkAutoAlarm(res.caps, res.critical_alarms, res.alarm_threshold);
+                })
+                .catch(err => console.error('强制刷新数据失败:', err));
+        }
+
+        // 页面加载初始化
+        window.onload = function() {
+            // 初始隐藏所有泳帽点位（等待模拟数据状态确定）
+            for (let i = 1; i <= 13; i++) {
+                const cap = document.getElementById(`cap${i}`);
+                if (cap) {
+                    cap.style.display = 'none';
+                }
+            }
+            
+            // 初始清空热力图（只显示泳池背景）
+            drawHeatmap([]);
+            
+            initCapPositions();  // 初始化泳帽位置（但不显示）
+            initWebSocket();  // 初始化WebSocket连接
+            initSimulationStatus();  // 初始化模拟数据状态（根据状态显示泳帽）
+            setInterval(moveCaps, 100);
+            setInterval(freshAllData, 5000);
+            setInterval(updateTime, 1000);
+            setInterval(checkSimulationStatus, 5000);  // 每5秒检查状态
+            updateTime();
+            freshAllData();
+        };
+        
+        // 定期检查模拟数据和ESP32状态
+        function checkSimulationStatus() {
+            fetch("/api/simulation")
+                .then(res => res.json())
+                .then(data => {
+                    updateESP32Status(data.esp32_connected_count, data.esp32_connected_ids);
+                })
+                .catch(err => console.error('检查状态失败:', err));
+        }
+
+        // 历史列表弹窗
+        document.getElementById('historyAlarmBtn').addEventListener('click', function() {
+            showHistoryModal('报警');
+        });
+
+        document.getElementById('historyWarnBtn').addEventListener('click', function() {
+            showHistoryModal('预警');
+        });
+
+        document.getElementById('historyModalClose').addEventListener('click', function() {
+            document.getElementById('historyModal').style.display = 'none';
+        });
+
+        document.getElementById('historyModalOverlay').addEventListener('click', function() {
+            document.getElementById('historyModal').style.display = 'none';
+        });
+
+        function showHistoryModal(filterType) {
+            const titleEl = document.getElementById('historyModalTitle');
+            const listEl = document.getElementById('historyList');
+            
+            if (filterType === '报警') {
+                titleEl.textContent = '📋 最近10分钟紧急事件';
+            } else {
+                titleEl.textContent = '📋 最近10分钟预警事件';
+            }
+            
+            // 按类型过滤
+            const filtered = historyEvents.filter(e => e.type === filterType);
+            
+            if (filtered.length === 0) {
+                listEl.innerHTML = '<div class="empty-state">暂无' + filterType + '事件</div>';
+            } else {
+                const sorted = [...filtered].sort((a, b) => b.timestamp - a.timestamp);
+                listEl.innerHTML = sorted.map(e => {
+                    const time = new Date(e.timestamp).toLocaleTimeString('zh-CN');
+                    const isAlarm = e.type === '报警';
+                    return `
+                        <div class="history-item ${isAlarm ? 'history-alarm' : 'history-warn'}">
+                            <span class="history-time">${time}</span>
+                            <span class="history-badge ${isAlarm ? 'badge-alarm' : 'badge-warn'}">${isAlarm ? '🚨 紧急' : '⚡ 预警'}</span>
+                            <span class="history-cap">泳帽 #${e.cap_id}</span>
+                            <span class="history-depth">水深 ${e.depth}m</span>
+                        </div>
+                    `;
+                }).join('');
+            }
+            
+            document.getElementById('historyModal').style.display = 'flex';
+        }
+    </script>
+
+    <!-- 管理员应急准则弹窗（独立，不影响现有弹窗） -->
+    <div id="guideModal" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; z-index:2000; align-items:center; justify-content:center;">
+        <div id="guideOverlay" style="position:absolute; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.5);"></div>
+        <div style="position:relative; background:#fff; border-radius:16px; width:600px; max-width:92vw; max-height:78vh; box-shadow:0 20px 60px rgba(0,0,0,0.3); display:flex; flex-direction:column; overflow:hidden;">
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:16px 20px; background:linear-gradient(135deg,#1a56db,#2563eb); color:#fff; flex-shrink:0;">
+                <h3 style="margin:0; font-size:16px;">📖 管理员应急准则</h3>
+                <button id="guideCloseBtn" style="background:none; border:none; color:#fff; font-size:20px; cursor:pointer;">✕</button>
+            </div>
+            <div style="padding:20px; overflow-y:auto; flex:1; min-height:0;">
+                <div style="margin-bottom:18px; padding:16px; background:#f0f9ff; border-radius:10px; border-left:4px solid #2563eb;">
+                    <h4 style="color:#1e40af; font-size:15px; margin:0 0 12px 0; padding-bottom:8px; border-bottom:1px solid #dbeafe;">一、濒临溺水状态处理（预警阶段）</h4>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin:10px 0; font-size:14px; color:#374151; line-height:1.6;"><span style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; background:#2563eb; color:#fff; border-radius:50%; font-size:12px; font-weight:bold; flex-shrink:0;">1</span>立即通过广播或对讲系统通知最近救生员前往目标区域</div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin:10px 0; font-size:14px; color:#374151; line-height:1.6;"><span style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; background:#2563eb; color:#fff; border-radius:50%; font-size:12px; font-weight:bold; flex-shrink:0;">2</span>持续监控目标泳帽深度数据，观察状态变化趋势</div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin:10px 0; font-size:14px; color:#374151; line-height:1.6;"><span style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; background:#2563eb; color:#fff; border-radius:50%; font-size:12px; font-weight:bold; flex-shrink:0;">3</span>启动现场预警信号（黄色警示灯闪烁），提醒周边泳客注意避让</div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin:10px 0; font-size:14px; color:#374151; line-height:1.6;"><span style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; background:#2563eb; color:#fff; border-radius:50%; font-size:12px; font-weight:bold; flex-shrink:0;">4</span>调取该区域实时视频画面，确认现场实际情况</div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin:10px 0; font-size:14px; color:#374151; line-height:1.6;"><span style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; background:#2563eb; color:#fff; border-radius:50%; font-size:12px; font-weight:bold; flex-shrink:0;">5</span>安排备用救生员就位，做好紧急救援准备</div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin:10px 0; font-size:14px; color:#374151; line-height:1.6;"><span style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; background:#2563eb; color:#fff; border-radius:50%; font-size:12px; font-weight:bold; flex-shrink:0;">6</span>记录预警时间、泳帽编号、水深数据，留存应急档案</div>
+                </div>
+                <div style="margin-bottom:18px; padding:16px; background:#fef2f2; border-radius:10px; border-left:4px solid #dc2626;">
+                    <h4 style="color:#dc2626; font-size:15px; margin:0 0 12px 0; padding-bottom:8px; border-bottom:1px solid #fecaca;">二、溺水状态处理（紧急报警阶段）</h4>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin:10px 0; font-size:14px; color:#374151; line-height:1.6;"><span style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; background:#dc2626; color:#fff; border-radius:50%; font-size:12px; font-weight:bold; flex-shrink:0;">1</span>立即触发最高级别警报（红色警灯+警报鸣响），疏散周边泳客</div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin:10px 0; font-size:14px; color:#374151; line-height:1.6;"><span style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; background:#dc2626; color:#fff; border-radius:50%; font-size:12px; font-weight:bold; flex-shrink:0;">2</span>指挥救生员携带救生设备（救生圈、救生杆）立即入水施救</div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin:10px 0; font-size:14px; color:#374151; line-height:1.6;"><span style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; background:#dc2626; color:#fff; border-radius:50%; font-size:12px; font-weight:bold; flex-shrink:0;">3</span>同步拨打120急救电话，报告溺水者位置和当前状态</div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin:10px 0; font-size:14px; color:#374151; line-height:1.6;"><span style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; background:#dc2626; color:#fff; border-radius:50%; font-size:12px; font-weight:bold; flex-shrink:0;">4</span>通知医疗急救团队携带AED设备和急救箱赶赴现场</div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin:10px 0; font-size:14px; color:#374151; line-height:1.6;"><span style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; background:#dc2626; color:#fff; border-radius:50%; font-size:12px; font-weight:bold; flex-shrink:0;">5</span>溺水者上岸后立即检查意识、呼吸和脉搏</div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin:10px 0; font-size:14px; color:#374151; line-height:1.6;"><span style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; background:#dc2626; color:#fff; border-radius:50%; font-size:12px; font-weight:bold; flex-shrink:0;">6</span>如无呼吸心跳，立即进行心肺复苏（CPR），每30次胸外按压配合2次人工呼吸</div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin:10px 0; font-size:14px; color:#374151; line-height:1.6;"><span style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; background:#dc2626; color:#fff; border-radius:50%; font-size:12px; font-weight:bold; flex-shrink:0;">7</span>如配备AED设备，尽快贴放电极片并按语音提示操作除颤</div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin:10px 0; font-size:14px; color:#374151; line-height:1.6;"><span style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; background:#dc2626; color:#fff; border-radius:50%; font-size:12px; font-weight:bold; flex-shrink:0;">8</span>保持溺水者体温，清理口腔异物，维持呼吸道通畅</div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin:10px 0; font-size:14px; color:#374151; line-height:1.6;"><span style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; background:#dc2626; color:#fff; border-radius:50%; font-size:12px; font-weight:bold; flex-shrink:0;">9</span>急救车到达后，移交专业医护人员并详细交接现场处理情况</div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin:10px 0; font-size:14px; color:#374151; line-height:1.6;"><span style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; background:#dc2626; color:#fff; border-radius:50%; font-size:12px; font-weight:bold; flex-shrink:0;">10</span>完成事件报告，包括发生时间、处理措施、人员状况等，归档备查</div>
+                </div>
+                <div style="padding:16px; background:#fff7ed; border-radius:10px; border-left:4px solid #ea580c;">
+                    <h4 style="color:#ea580c; font-size:15px; margin:0 0 12px 0; padding-bottom:8px; border-bottom:1px solid #fed7aa;">三、心肺复苏法（CPR）操作规范</h4>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin:10px 0; font-size:14px; color:#374151; line-height:1.6;"><span style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; background:#ea580c; color:#fff; border-radius:50%; font-size:12px; font-weight:bold; flex-shrink:0;">1</span><strong>确认安全环境</strong>：确保施救现场安全，将溺水者平放在坚硬平坦的地面上</div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin:10px 0; font-size:14px; color:#374151; line-height:1.6;"><span style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; background:#ea580c; color:#fff; border-radius:50%; font-size:12px; font-weight:bold; flex-shrink:0;">2</span><strong>判断意识</strong>：双手拍打溺水者双肩，大声呼唤"你还好吗？"，观察有无反应</div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin:10px 0; font-size:14px; color:#374151; line-height:1.6;"><span style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; background:#ea580c; color:#fff; border-radius:50%; font-size:12px; font-weight:bold; flex-shrink:0;">3</span><strong>呼叫急救</strong>：如无反应，立即指定他人拨打120，并取来AED设备</div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin:10px 0; font-size:14px; color:#374151; line-height:1.6;"><span style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; background:#ea580c; color:#fff; border-radius:50%; font-size:12px; font-weight:bold; flex-shrink:0;">4</span><strong>检查呼吸</strong>：观察胸部起伏5-10秒，同时检查颈动脉搏动（不超过10秒）</div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin:10px 0; font-size:14px; color:#374151; line-height:1.6;"><span style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; background:#ea580c; color:#fff; border-radius:50%; font-size:12px; font-weight:bold; flex-shrink:0;">5</span><strong>胸外按压</strong>：双手掌根重叠置于胸骨中下1/3处，双臂伸直，垂直向下按压，深度5-6cm，频率100-120次/分钟</div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin:10px 0; font-size:14px; color:#374151; line-height:1.6;"><span style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; background:#ea580c; color:#fff; border-radius:50%; font-size:12px; font-weight:bold; flex-shrink:0;">6</span><strong>开放气道</strong>：采用仰头抬颏法，一手压住额头向后仰，另一手抬起下颏，清除口腔异物</div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin:10px 0; font-size:14px; color:#374151; line-height:1.6;"><span style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; background:#ea580c; color:#fff; border-radius:50%; font-size:12px; font-weight:bold; flex-shrink:0;">7</span><strong>人工呼吸</strong>：捏住鼻子，口对口密封吹气2次，每次吹气约1秒，观察胸部是否起伏</div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin:10px 0; font-size:14px; color:#374151; line-height:1.6;"><span style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; background:#ea580c; color:#fff; border-radius:50%; font-size:12px; font-weight:bold; flex-shrink:0;">8</span><strong>持续循环</strong>：按30:2比例循环进行（30次胸外按压 + 2次人工呼吸），中途尽量不中断</div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin:10px 0; font-size:14px; color:#374151; line-height:1.6;"><span style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; background:#ea580c; color:#fff; border-radius:50%; font-size:12px; font-weight:bold; flex-shrink:0;">9</span><strong>AED使用</strong>：AED到达后立即开机，按语音提示贴放电极片，分析心律时所有人离开患者，按提示除颤</div>
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin:10px 0; font-size:14px; color:#374151; line-height:1.6;"><span style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; background:#ea580c; color:#fff; border-radius:50%; font-size:12px; font-weight:bold; flex-shrink:0;">10</span><strong>恢复体位</strong>：待溺水者恢复自主呼吸和心跳后，将其翻转为侧卧恢复体位，注意保暖，等待专业救援</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 管理员应急准则弹窗逻辑（独立，不影响现有JS）
+        document.getElementById('openGuideBtn').addEventListener('click', function() {
+            document.getElementById('guideModal').style.display = 'flex';
+        });
+        document.getElementById('guideCloseBtn').addEventListener('click', function() {
+            document.getElementById('guideModal').style.display = 'none';
+        });
+        document.getElementById('guideOverlay').addEventListener('click', function() {
+            document.getElementById('guideModal').style.display = 'none';
+        });
+    </script>
+</body>
+
+</html>

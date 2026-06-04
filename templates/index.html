@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <title>智泳守护系统首页</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body class="home-body">
+    <h1>🏊‍♂️ 智泳守护：AI视觉+智能泳帽融合防溺水预警系统</h1>
+    <h2>2026海峡两岸学生作品赛 | 答辩专用</h2>
+
+    <div class="home-card">
+        <h3>📋 系统核心功能介绍</h3>
+        <ul>
+            <li>仿真标准泳池场景，泳帽点位动态游动（带边界反弹）</li>
+            <li>搭载深度传感器，实时采集水下深度数据</li>
+            <li>双重判定：水深≥1.5m 且 持续下沉≥5秒触发报警</li>
+            <li>泳帽本地声光报警 + 平台远程同步预警</li>
+            <li>可视化点位三色区分状态，搭配完整数据清单</li>
+            <li>自动存储预警和报警事件，支持安全溯源查看</li>
+        </ul>
+    </div>
+
+    <!-- 边-云-应用 三层技术架构 -->
+    <div class="arch-section">
+        <h3>🏗️ 边-云-应用 三层技术架构</h3>
+        <div class="arch-cards">
+            <div class="arch-card">
+                <div class="arch-card-icon">⚡</div>
+                <div class="arch-card-content">
+                    <h4>边缘计算 <span>(边)</span></h4>
+                    <div class="arch-subtitle">毫秒级预警</div>
+                    <p>边缘服务器部署核心AI算法进行推理，断网独立运行，实现突发情况即时响应。</p>
+                </div>
+            </div>
+            <div class="arch-card">
+                <div class="arch-card-icon">☁️</div>
+                <div class="arch-card-content">
+                    <h4>云端分析 <span>(云)</span></h4>
+                    <div class="arch-subtitle">全局调度</div>
+                    <p>汇聚全域数据进行挖掘与模型优化训练，统一调度全网资源。</p>
+                </div>
+            </div>
+            <div class="arch-card">
+                <div class="arch-card-icon">🔔</div>
+                <div class="arch-card-content">
+                    <h4>应急联动 <span>(应用)</span></h4>
+                    <div class="arch-subtitle">主动干预</div>
+                    <p>系统自动执行声光报警、定位推送及一键呼叫，提升救援效率。</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <a href="/dashboard" class="home-btn">进入泳池实时监控平台 →</a>
+</body>
+
+</html>
